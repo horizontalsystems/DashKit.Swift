@@ -5,7 +5,7 @@ import Foundation
 class TransactionLockMessageParser: IMessageParser {
     var id: String { "ix" }
 
-    func parse(data: Data) -> IMessage {
-        TransactionLockMessage(transaction: TransactionSerializer.deserialize(data: data))
+    func parse(data: Data) throws -> IMessage {
+        try TransactionLockMessage(transaction: TransactionSerializer.deserialize(data: data))
     }
 }

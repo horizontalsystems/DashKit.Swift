@@ -10,8 +10,8 @@ class Outpoint {
         self.vout = vout
     }
 
-    init(byteStream: ByteStream) {
-        txHash = byteStream.read(Data.self, count: 32)
-        vout = byteStream.read(UInt32.self)
+    init(byteStream: ByteStream) throws {
+        txHash = try byteStream.read(Data.self, count: 32)
+        vout = try byteStream.read(UInt32.self)
     }
 }

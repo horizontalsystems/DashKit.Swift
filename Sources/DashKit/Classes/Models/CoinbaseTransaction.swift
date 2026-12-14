@@ -26,21 +26,21 @@ struct CoinbaseTransaction {
         self.creditPoolBalance = creditPoolBalance
     }
 
-    init(byteStream: ByteStream) {
-        transaction = TransactionSerializer.deserialize(byteStream: byteStream, withoutWitness: true)
-        let size = byteStream.read(VarInt.self)
+    init(byteStream: ByteStream) throws {
+        transaction = try TransactionSerializer.deserialize(byteStream: byteStream, withoutWitness: true)
+        let size = try byteStream.read(VarInt.self)
         coinbaseTransactionSize = size.data
-        version = byteStream.read(UInt16.self)
-        height = byteStream.read(UInt32.self)
-        merkleRootMNList = byteStream.read(Data.self, count: 32)
-        merkleRootQuorums = version >= 2 ? byteStream.read(Data.self, count: 32) : nil
+        version = try byteStream.read(UInt16.self)
+        height = try byteStream.read(UInt32.self)
+        merkleRootMNList = try byteStream.read(Data.self, count: 32)
+        merkleRootQuorums = try version >= 2 ? byteStream.read(Data.self, count: 32) : nil
 
         if version >= 3 {
-            let bestCLHeightDiffSize = byteStream.read(VarInt.self)
+            let bestCLHeightDiffSize = try byteStream.read(VarInt.self)
             bestCLHeightDiff = bestCLHeightDiffSize.data
 
-            bestCLSignature = byteStream.read(Data.self, count: 96)
-            creditPoolBalance = byteStream.read(Data.self, count: 8)
+            bestCLSignature = try byteStream.read(Data.self, count: 96)
+            creditPoolBalance = try byteStream.read(Data.self, count: 8)
         }
 
 //        let needToRead = Int(size.underlyingValue) - coinbasePayloadSize

@@ -163,11 +163,11 @@ protocol IInstantTransactionState {
 }
 
 protocol IMasternodeParser {
-    func parse(byteStream: ByteStream) -> Masternode
+    func parse(byteStream: ByteStream) throws -> Masternode
 }
 
 protocol IQuorumParser {
-    func parse(byteStream: ByteStream) -> Quorum
+    func parse(byteStream: ByteStream) throws -> Quorum
 }
 
 protocol ITransactionLockVoteHandler {

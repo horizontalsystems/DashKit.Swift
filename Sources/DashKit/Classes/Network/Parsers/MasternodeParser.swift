@@ -8,24 +8,24 @@ class MasternodeParser: IMasternodeParser {
         self.hasher = hasher
     }
 
-    func parse(byteStream: ByteStream) -> Masternode {
-        let nVersion = byteStream.read(UInt16.self)
-        let proRegTxHash = byteStream.read(Data.self, count: 32)
-        let confirmedHash = byteStream.read(Data.self, count: 32)
-        let ipAddress = byteStream.read(Data.self, count: 16)
-        let port = byteStream.read(UInt16.self)
-        let pubKeyOperator = byteStream.read(Data.self, count: 48)
-        let keyIDVoting = byteStream.read(Data.self, count: 20)
-        let isValid = byteStream.read(UInt8.self) != 0
+    func parse(byteStream: ByteStream) throws -> Masternode {
+        let nVersion = try byteStream.read(UInt16.self)
+        let proRegTxHash = try byteStream.read(Data.self, count: 32)
+        let confirmedHash = try byteStream.read(Data.self, count: 32)
+        let ipAddress = try byteStream.read(Data.self, count: 16)
+        let port = try byteStream.read(UInt16.self)
+        let pubKeyOperator = try byteStream.read(Data.self, count: 48)
+        let keyIDVoting = try byteStream.read(Data.self, count: 20)
+        let isValid = try byteStream.read(UInt8.self) != 0
         var type: UInt16?
         var platformHTTPPort: UInt16?
         var platformNodeID: Data?
         if nVersion >= 2 {
-            let typeInt = byteStream.read(UInt16.self)
+            let typeInt = try byteStream.read(UInt16.self)
             type = typeInt
             if typeInt == 1 {
-                platformHTTPPort = byteStream.read(UInt16.self)
-                platformNodeID = byteStream.read(Data.self, count: 20)
+                platformHTTPPort = try byteStream.read(UInt16.self)
+                platformNodeID = try byteStream.read(Data.self, count: 20)
             }
         }
 
