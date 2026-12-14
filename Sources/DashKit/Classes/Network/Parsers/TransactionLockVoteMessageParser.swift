@@ -6,16 +6,19 @@ import HsExtensions
 class TransactionLockVoteMessageParser: IMessageParser {
     var id: String { "txlvote" }
 
-    func parse(data: Data) -> IMessage {
+    func parse(data: Data) throws -> IMessage {
         let byteStream = ByteStream(data)
 
-        let txHash = byteStream.read(Data.self, count: 32)
-        let outpoint = Outpoint(byteStream: byteStream)
-        let outpointMasternode = Outpoint(byteStream: byteStream)
-        let quorumModifierHash = byteStream.read(Data.self, count: 32)
-        let masternodeProTxHash = byteStream.read(Data.self, count: 32)
-        let signatureLength = byteStream.read(VarInt.self)
-        let vchMasternodeSignature = byteStream.read(Data.self, count: Int(signatureLength.underlyingValue))
+        let txHash = try byteStream.read(Data.self, count: 32)
+        let outpoint = try Outpoint(byteStream: byteStream)
+        let outpointMasternode = try Outpoint(byteStream: byteStream)
+        let quorumModifierHash = try byteStream.read(Data.self, count: 32)
+        let masternodeProTxHash = try byteStream.read(Data.self, count: 32)
+        let signatureLength = try byteStream.read(VarInt.self)
+        guard let signatureSize = Int(exactly: signatureLength.underlyingValue) else {
+            throw BitcoinCoreErrors.Deserialization.invalidLength
+        }
+        let vchMasternodeSignature = try byteStream.read(Data.self, count: signatureSize)
 
         let hash = Crypto.doubleSha256(data.prefix(168))
 

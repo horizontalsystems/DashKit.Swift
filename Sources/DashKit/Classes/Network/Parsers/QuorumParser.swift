@@ -10,36 +10,40 @@ class QuorumParser: IQuorumParser {
         self.hasher = hasher
     }
 
-    func parse(byteStream: ByteStream) -> Quorum {
-        let versionData = byteStream.read(Data.self, count: 2)
+    func parse(byteStream: ByteStream) throws -> Quorum {
+        let versionData = try byteStream.read(Data.self, count: 2)
         let version = versionData.hs.to(type: UInt16.self).littleEndian
 
-        let typeWithQuorumHash = byteStream.read(Data.self, count: 33)
+        let typeWithQuorumHash = try byteStream.read(Data.self, count: 33)
         let type = typeWithQuorumHash[0]
         let quorumHash = typeWithQuorumHash.subdata(in: Range(uncheckedBounds: (lower: 1, upper: 33)))
 
         var quorumIndexData: Data?
         var quorumIndex: UInt16?
         if version == 2 || version == 4 { // read v2 quorumIndex
-            let indexData = byteStream.read(Data.self, count: 2)
+            let indexData = try byteStream.read(Data.self, count: 2)
             quorumIndex = indexData.hs.to(type: UInt16.self).littleEndian
             quorumIndexData = indexData
         }
 
-        let signerSizeVarInt = byteStream.read(VarInt.self)
-        let signerSize = Int(signerSizeVarInt.underlyingValue)
+        let signerSizeVarInt = try byteStream.read(VarInt.self)
+        guard let signerSize = Int(exactly: signerSizeVarInt.underlyingValue), signerSize <= Int.max - 7 else {
+            throw BitcoinCoreErrors.Deserialization.invalidLength
+        }
 
-        let signers = byteStream.read(Data.self, count: (signerSize + 7) / 8)
+        let signers = try byteStream.read(Data.self, count: (signerSize + 7) / 8)
 
-        let validMemberSizeVarInt = byteStream.read(VarInt.self)
-        let validMemberSize = Int(validMemberSizeVarInt.underlyingValue)
+        let validMemberSizeVarInt = try byteStream.read(VarInt.self)
+        guard let validMemberSize = Int(exactly: validMemberSizeVarInt.underlyingValue), validMemberSize <= Int.max - 7 else {
+            throw BitcoinCoreErrors.Deserialization.invalidLength
+        }
 
-        let members = byteStream.read(Data.self, count: (validMemberSize + 7) / 8)
+        let members = try byteStream.read(Data.self, count: (validMemberSize + 7) / 8)
 
-        let quorumPublicKey = byteStream.read(Data.self, count: 48)
-        let quorumVvecHash = byteStream.read(Data.self, count: 32)
-        let quorumSig = byteStream.read(Data.self, count: 96)
-        let sig = byteStream.read(Data.self, count: 96)
+        let quorumPublicKey = try byteStream.read(Data.self, count: 48)
+        let quorumVvecHash = try byteStream.read(Data.self, count: 32)
+        let quorumSig = try byteStream.read(Data.self, count: 96)
+        let sig = try byteStream.read(Data.self, count: 96)
 
         var data = versionData +
             type +

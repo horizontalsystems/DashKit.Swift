@@ -11,19 +11,21 @@ class ISLockParser: IMessageParser {
         self.hasher = hasher
     }
 
-    func parse(data: Data) -> IMessage {
+    func parse(data: Data) throws -> IMessage {
         let byteStream = ByteStream(data)
 
-        let inputCountVarInt = byteStream.read(VarInt.self)
-        let inputsCount = Int(inputCountVarInt.underlyingValue)
+        let inputCountVarInt = try byteStream.read(VarInt.self)
+        guard let inputsCount = Int(exactly: inputCountVarInt.underlyingValue), inputsCount <= byteStream.availableBytes / 36 else { // outpoint: 32 + 4
+            throw BitcoinCoreErrors.Deserialization.tooManyItems
+        }
 
         var outpoints = [Outpoint]()
         for _ in 0 ..< inputsCount {
-            outpoints.append(Outpoint(byteStream: byteStream))
+            try outpoints.append(Outpoint(byteStream: byteStream))
         }
 
-        let txHash = byteStream.read(Data.self, count: 32)
-        let sign = byteStream.read(Data.self, count: 96)
+        let txHash = try byteStream.read(Data.self, count: 32)
+        let sign = try byteStream.read(Data.self, count: 96)
 
         let command = VarInt(id.count).data + (id.data(using: .ascii) ?? Data())
 

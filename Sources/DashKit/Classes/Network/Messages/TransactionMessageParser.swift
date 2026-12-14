@@ -13,12 +13,16 @@ class TransactionMessageParser: IMessageParser {
     }
 
     private func parseSpecialTxData(input: ByteStream, transaction: FullTransaction) throws -> SpecialTransaction {
-        let payloadSize = input.read(VarInt.self)
+        let payloadSize = try input.read(VarInt.self)
         guard payloadSize.underlyingValue != 0 else {
             throw SpecialTransactionError.noExtraPayload
         }
 
-        let payload = input.read(Data.self, count: Int(payloadSize.underlyingValue))
+        // thrown here (not trapped) so the caller's lenient `try?` treats the transaction as plain
+        guard let payloadLength = Int(exactly: payloadSize.underlyingValue) else {
+            throw BitcoinCoreErrors.Deserialization.invalidLength
+        }
+        let payload = try input.read(Data.self, count: payloadLength)
 
         var output = TransactionSerializer.serialize(transaction: transaction)
         output += payloadSize.data
@@ -30,9 +34,9 @@ class TransactionMessageParser: IMessageParser {
         return SpecialTransaction(transaction: transaction, extraPayload: payload, forceHashUpdate: false)
     }
 
-    func parse(data: Data) -> IMessage {
+    func parse(data: Data) throws -> IMessage {
         let byteStream = ByteStream(data)
-        var transaction = TransactionSerializer.deserialize(byteStream: byteStream, withoutWitness: true)
+        var transaction = try TransactionSerializer.deserialize(byteStream: byteStream, withoutWitness: true)
 
         let version = Data(from: transaction.header.version)
 
