@@ -1,6 +1,7 @@
 import BitcoinCore
 import Combine
 import Foundation
+import HsToolKit
 
 class MasternodeListSyncer: IMasternodeListSyncer {
     private var cancellables = Set<AnyCancellable>()
@@ -8,19 +9,28 @@ class MasternodeListSyncer: IMasternodeListSyncer {
     private let initialBlockDownload: IInitialDownload
     private let peerTaskFactory: IPeerTaskFactory
     private let masternodeListManager: IMasternodeListManager
+    private let logger: Logger?
 
     // accessed only on `queue`
     private var workingPeer: IPeer? = nil
     private let queue: DispatchQueue
 
     init(bitcoinCore: BitcoinCore, initialBlockDownload: IInitialDownload, peerTaskFactory: IPeerTaskFactory, masternodeListManager: IMasternodeListManager,
-         queue: DispatchQueue = DispatchQueue(label: "io.horizontalsystems.dash-kit.masternode-list-syncer", qos: .background))
+         queue: DispatchQueue = DispatchQueue(label: "io.horizontalsystems.dash-kit.masternode-list-syncer", qos: .background), logger: Logger? = nil)
     {
         self.bitcoinCore = bitcoinCore
         self.initialBlockDownload = initialBlockDownload
         self.peerTaskFactory = peerTaskFactory
         self.masternodeListManager = masternodeListManager
         self.queue = queue
+        self.logger = logger
+    }
+
+    /// Errors caused by the diff the peer sent. Anything else (a local storage error) is not the peer's fault.
+    private static func isPeerError(_ error: Error) -> Bool {
+        error is DashKitErrors.MasternodeListValidation
+            || error is DashKitErrors.QuorumListValidation
+            || error is BitcoinCoreErrors.MerkleBlockValidation
     }
 
     private func assignNextSyncPeer() {
@@ -33,7 +43,14 @@ class MasternodeListSyncer: IMasternodeListSyncer {
                 return
             }
 
-            let baseBlockHash = self.masternodeListManager.baseBlockHash
+            let baseBlockHash: Data
+            do {
+                baseBlockHash = try self.masternodeListManager.baseBlockHash()
+            } catch {
+                // no peer is assigned; the next onPeerSynced / onPeerDisconnect retries
+                self.logger?.storageError(error, context: ["MasternodeListSyncer", "baseBlockHash"])
+                return
+            }
 
             if blockHash != baseBlockHash {
                 let task = self.peerTaskFactory.createRequestMasternodeListDiffTask(baseBlockHash: baseBlockHash, blockHash: blockHash)
@@ -95,8 +112,14 @@ extension MasternodeListSyncer: IPeerTaskHandler {
                     queue.async {
                         self.workingPeer = nil
                     }
-                } catch {
+                } catch where Self.isPeerError(error) {
                     peer.disconnect(error: error)
+                } catch {
+                    // a local storage error: keep the peer and let the next sync trigger retry
+                    logger?.storageError(error, context: ["MasternodeListSyncer", "updateList"])
+                    queue.async {
+                        self.workingPeer = nil
+                    }
                 }
             }
             return true

@@ -14,7 +14,7 @@ class TransactionLockVoteValidator: ITransactionLockVoteValidator {
     }
 
     func validate(lockVote: TransactionLockVoteMessage) throws {
-        let masternodes = storage.masternodes.filter(\.isValid)
+        let masternodes = try storage.masternodes().filter(\.isValid)
 
         var quorumMasternodes = [QuorumMasternode]()
 

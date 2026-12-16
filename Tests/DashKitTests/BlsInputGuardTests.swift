@@ -76,7 +76,9 @@ private class FakeQuorumListManager: IQuorumListManager {
         quorum = try Quorum(row: row)
     }
 
-    func updateList(masternodeListDiffMessage _: MasternodeListDiffMessage) throws {}
+    func updateList(masternodeListDiffMessage _: MasternodeListDiffMessage) throws -> [Quorum]? {
+        nil
+    }
 
     func quorum(for _: Data, type _: QuorumType) throws -> Quorum {
         quorum

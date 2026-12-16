@@ -2,14 +2,16 @@ import BitcoinCore
 import Foundation
 
 class MasternodeListManager: IMasternodeListManager {
-    private var storage: IDashStorage
+    private let storage: IDashStorage
     private let quorumListManager: IQuorumListManager
     private let masternodeListMerkleRootCalculator: IMasternodeListMerkleRootCalculator
     private let masternodeCbTxHasher: IMasternodeCbTxHasher
     private let masternodeSortedList: IMasternodeSortedList
     private let merkleBranch: IMerkleBranch
 
-    var baseBlockHash: Data { storage.masternodeListState?.baseBlockHash ?? Data(repeating: 0, count: 32) }
+    func baseBlockHash() throws -> Data {
+        try storage.masternodeListState()?.baseBlockHash ?? Data(repeating: 0, count: 32)
+    }
 
     init(storage: IDashStorage, quorumListManager: IQuorumListManager, masternodeListMerkleRootCalculator: IMasternodeListMerkleRootCalculator, masternodeCbTxHasher: IMasternodeCbTxHasher, merkleBranch: IMerkleBranch, masternodeSortedList: IMasternodeSortedList = MasternodeSortedList()) {
         self.storage = storage
@@ -24,7 +26,7 @@ class MasternodeListManager: IMasternodeListManager {
         masternodeSortedList.removeAll()
 
         // 01.Create a copy of the masternode list which was valid at “baseBlockHash”. If “baseBlockHash” is all-zero, an empty list must be used.
-        masternodeSortedList.add(masternodes: storage.masternodes)
+        try masternodeSortedList.add(masternodes: storage.masternodes())
         // 02.Delete all entries found in “deletedMNs” from this list. Please note that “deletedMNs” contains the ProRegTx hashes of the masternodes and NOT the hashes of the SML entries.
         masternodeSortedList.remove(by: masternodeListDiffMessage.deletedMNs)
         // 03.Add or replace all entries found in “mnList” in the list
@@ -45,19 +47,18 @@ class MasternodeListManager: IMasternodeListManager {
             throw DashKitErrors.MasternodeListValidation.wrongCoinbaseHash
         }
 
-        guard let block = storage.block(byHash: masternodeListDiffMessage.blockHash) else {
+        guard let block = try storage.block(byHash: masternodeListDiffMessage.blockHash) else {
             throw DashKitErrors.MasternodeListValidation.noMerkleBlockHeader
         }
 
         guard block.merkleRoot == calculatedMerkleRootData.merkleRoot else {
             throw DashKitErrors.MasternodeListValidation.wrongMerkleRoot
         }
-        // 07.Validate and store llmq quorums
-        try quorumListManager.updateList(masternodeListDiffMessage: masternodeListDiffMessage)
+        // 07.Validate llmq quorums
+        let quorums = try quorumListManager.updateList(masternodeListDiffMessage: masternodeListDiffMessage)
 
-        // 08.Store the resulting validated masternode list identified by “blockHash”
-        storage.masternodes = masternodeSortedList.masternodes
-        storage.masternodeListState = MasternodeListState(baseBlockHash: masternodeListDiffMessage.blockHash)
+        // 08.Store the resulting validated masternode list identified by “blockHash”, with the quorums, in one transaction
+        try storage.save(masternodes: masternodeSortedList.masternodes, quorums: quorums, masternodeListState: MasternodeListState(baseBlockHash: masternodeListDiffMessage.blockHash))
         // TODO: Can optimize. Update only difference of masternode list
     }
 }

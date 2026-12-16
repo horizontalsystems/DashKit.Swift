@@ -25,7 +25,7 @@ class DarkGravityWaveValidator: IBlockChainedValidator {
 
         var actualTimeSpan = 0
         var avgTargets = blockTarget
-        var prevBlock: Block? = blockHelper.previous(for: previousBlock, count: 1)
+        var prevBlock: Block? = try blockHelper.previous(for: previousBlock, count: 1)
 
         for blockCount in 2 ... heightInterval {
             guard let currentBlock = prevBlock else {
@@ -35,7 +35,7 @@ class DarkGravityWaveValidator: IBlockChainedValidator {
             avgTargets = (avgTargets * BigInt(blockCount) + currentTarget) / BigInt(blockCount + 1)
 
             if blockCount < heightInterval {
-                prevBlock = blockHelper.previous(for: currentBlock, count: 1)
+                prevBlock = try blockHelper.previous(for: currentBlock, count: 1)
             } else {
                 actualTimeSpan = previousBlock.timestamp - currentBlock.timestamp
             }

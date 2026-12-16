@@ -7,10 +7,10 @@ import Foundation
 // 04. Add the LLMQ defined by the final commitments found in "newQuorums" to the corresponding active LLMQ sets.
 // 05. Calculate the merkle root of the active LLMQ sets by following the “Calculating the merkle root of the active LLMQs” section
 // 06. Compare the calculated merkle root with what is found in “cbTx”. If it does not match, abort the process and ask for diffs from another node.
-// 07. Store the new active LLMQ sets the same way the masternode list is stored.
+// 07. Store the new active LLMQ sets the same way the masternode list is stored (MasternodeListManager stores both in one transaction).
 
 class QuorumListManager: IQuorumListManager {
-    private var storage: IDashStorage
+    private let storage: IDashStorage
     private let hasher: IDashHasher
     private let quorumListMerkleRootCalculator: IQuorumListMerkleRootCalculator
     private let quorumSortedList: IQuorumSortedList
@@ -24,32 +24,34 @@ class QuorumListManager: IQuorumListManager {
         self.quorumSortedList = quorumSortedList
     }
 
-    func updateList(masternodeListDiffMessage: MasternodeListDiffMessage) throws {
-        if let merkleRootQuorums = masternodeListDiffMessage.cbTx.merkleRootQuorums {
-            quorumSortedList.removeAll()
-
-            // 01.
-            quorumSortedList.add(quorums: storage.quorums)
-            // 02.
-            quorumSortedList.remove(by: masternodeListDiffMessage.deletedQuorums)
-            // 03.
-            quorumSortedList.add(quorums: masternodeListDiffMessage.quorumList)
-            // 04.
-            let sortedQuorums = quorumSortedList.quorums
-            // 05.
-            let hash = quorumListMerkleRootCalculator.calculateMerkleRoot(sortedQuorums: sortedQuorums)
-
-            // .06
-            guard merkleRootQuorums == hash else {
-                throw DashKitErrors.QuorumListValidation.wrongMerkleRootList
-            }
-            // .07
-            storage.quorums = sortedQuorums
+    func updateList(masternodeListDiffMessage: MasternodeListDiffMessage) throws -> [Quorum]? {
+        guard let merkleRootQuorums = masternodeListDiffMessage.cbTx.merkleRootQuorums else {
+            return nil
         }
+
+        quorumSortedList.removeAll()
+
+        // 01.
+        try quorumSortedList.add(quorums: storage.quorums())
+        // 02.
+        quorumSortedList.remove(by: masternodeListDiffMessage.deletedQuorums)
+        // 03.
+        quorumSortedList.add(quorums: masternodeListDiffMessage.quorumList)
+        // 04.
+        let sortedQuorums = quorumSortedList.quorums
+        // 05.
+        let hash = quorumListMerkleRootCalculator.calculateMerkleRoot(sortedQuorums: sortedQuorums)
+
+        // .06
+        guard merkleRootQuorums == hash else {
+            throw DashKitErrors.QuorumListValidation.wrongMerkleRootList
+        }
+        // .07 the caller stores them with the masternode list
+        return sortedQuorums
     }
 
     func quorum(for requestID: Data, type: QuorumType) throws -> Quorum {
-        let typedQuorums = storage.quorums(by: type)
+        let typedQuorums = try storage.quorums(by: type)
 
         guard !typedQuorums.isEmpty else {
             throw DashKitErrors.ISLockValidation.quorumNotFound

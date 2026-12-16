@@ -86,91 +86,84 @@ class DashGrdbStorage: GrdbStorage {
 }
 
 extension DashGrdbStorage: IDashStorage {
-    var masternodes: [Masternode] {
-        get {
-            try! dbPool.read { db in
-                try Masternode.fetchAll(db)
-            }
-        }
-        set {
-            _ = try? dbPool.write { db in
-                try Masternode.deleteAll(db)
-                try newValue.forEach { try $0.insert(db) }
-            }
+    func masternodes() throws -> [Masternode] {
+        try dbPool.read { db in
+            try Masternode.fetchAll(db)
         }
     }
 
-    var quorums: [Quorum] {
-        get {
-            try! dbPool.read { db in
-                try Quorum.fetchAll(db)
-            }
+    func quorums() throws -> [Quorum] {
+        try dbPool.read { db in
+            try Quorum.fetchAll(db)
         }
-        set {
-            _ = try? dbPool.write { db in
+    }
+
+    func masternodeListState() throws -> MasternodeListState? {
+        try dbPool.read { db in
+            try MasternodeListState.fetchOne(db)
+        }
+    }
+
+    func save(masternodes: [Masternode], quorums: [Quorum]?, masternodeListState: MasternodeListState) throws {
+        try dbPool.write { db in
+            try Masternode.deleteAll(db)
+            try masternodes.forEach { try $0.insert(db) }
+
+            if let quorums {
                 try Quorum.deleteAll(db)
-                try newValue.forEach { try $0.insert(db) }
+                try quorums.forEach { try $0.insert(db) }
             }
+
+            try masternodeListState.insert(db)
         }
     }
 
-    var masternodeListState: MasternodeListState? {
-        get {
-            try! dbPool.read { db in
-                try MasternodeListState.fetchOne(db)
-            }
-        }
-        set {
-            guard let newValue else {
-                _ = try? dbPool.write { db in
-                    try MasternodeListState.deleteAll(db)
-                }
-                return
-            }
-            _ = try? dbPool.write { db in
-                try newValue.insert(db)
-            }
-        }
-    }
-
-    func quorums(by type: QuorumType) -> [Quorum] {
-        try! dbPool.read { db in
+    func quorums(by type: QuorumType) throws -> [Quorum] {
+        try dbPool.read { db in
             try Quorum.filter(Quorum.Columns.type == type.rawValue).fetchAll(db)
         }
     }
 
-    func instantTransactionHashes() -> [Data] {
-        try! dbPool.read { db in
+    func instantTransactionHashes() throws -> [Data] {
+        try dbPool.read { db in
             try InstantTransactionHash.fetchAll(db).map(\.txHash)
         }
     }
 
-    func add(instantTransactionHash: Data) {
-        _ = try? dbPool.write { db in
+    func add(instantTransactionHash: Data) throws {
+        try dbPool.write { db in
             try InstantTransactionHash(txHash: instantTransactionHash).insert(db)
         }
     }
 
-    func add(instantTransactionInput: InstantTransactionInput) {
-        _ = try? dbPool.write { db in
+    func add(instantTransactionInput: InstantTransactionInput) throws {
+        try dbPool.write { db in
             try instantTransactionInput.insert(db)
         }
     }
 
-    func removeInstantTransactionInputs(for txHash: Data) {
-        _ = try! dbPool.write { db in
+    func add(instantTransactionInputs: [InstantTransactionInput]) throws {
+        try dbPool.write { db in
+            for input in instantTransactionInputs {
+                try input.insert(db)
+            }
+        }
+    }
+
+    func removeInstantTransactionInputs(for txHash: Data) throws {
+        _ = try dbPool.write { db in
             try InstantTransactionInput.filter(InstantTransactionInput.Columns.txHash == txHash).deleteAll(db)
         }
     }
 
-    func instantTransactionInputs(for txHash: Data) -> [InstantTransactionInput] {
-        try! dbPool.read { db in
+    func instantTransactionInputs(for txHash: Data) throws -> [InstantTransactionInput] {
+        try dbPool.read { db in
             try InstantTransactionInput.filter(InstantTransactionInput.Columns.txHash == txHash).fetchAll(db)
         }
     }
 
-    func instantTransactionInput(for inputTxHash: Data) -> InstantTransactionInput? {
-        try! dbPool.read { db in
+    func instantTransactionInput(for inputTxHash: Data) throws -> InstantTransactionInput? {
+        try dbPool.read { db in
             try InstantTransactionInput.filter(InstantTransactionInput.Columns.inputTxHash == inputTxHash).fetchOne(db)
         }
     }

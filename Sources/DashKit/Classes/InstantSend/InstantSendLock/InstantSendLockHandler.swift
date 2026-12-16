@@ -28,7 +28,17 @@ class InstantSendLockHandler: IInstantSendLockHandler {
             return
         }
         // do nothing if tx doesn't exist
-        guard instantTransactionManager.isTransactionExists(txHash: isLock.txHash) else {
+        let transactionExists: Bool
+        do {
+            transactionExists = try instantTransactionManager.isTransactionExists(txHash: isLock.txHash)
+        } catch {
+            // kept as relayed, like a lock for a transaction not received yet: it is checked again when the transaction is inserted
+            logger?.storageError(error, context: ["InstantSendLockHandler", "handle(isLock:)"])
+            instantLockManager.add(relayed: isLock)
+            return
+        }
+
+        guard transactionExists else {
             instantLockManager.add(relayed: isLock)
             return
         }
@@ -40,10 +50,10 @@ class InstantSendLockHandler: IInstantSendLockHandler {
         do {
             try instantLockManager.validate(isLock: isLock)
 
-            instantTransactionManager.makeInstant(txHash: isLock.txHash)
+            try instantTransactionManager.makeInstant(txHash: isLock.txHash)
             delegate?.onUpdateInstant(transactionHash: isLock.txHash)
         } catch {
-            logger?.error(error)
+            logger?.error(SanitizedError.description(of: error))
         }
     }
 }

@@ -25,7 +25,14 @@ class TransactionLockVoteHandler: ITransactionLockVoteHandler {
             return
         }
         // prepare instant inputs for ix
-        let inputs = instantTransactionManager.instantTransactionInputs(for: transaction.header.dataHash, instantTransaction: transaction)
+        let inputs: [InstantTransactionInput]
+        do {
+            inputs = try instantTransactionManager.instantTransactionInputs(for: transaction.header.dataHash, instantTransaction: transaction)
+        } catch {
+            // the relayed votes stay queued for this transaction
+            logger?.storageError(error, context: ["TransactionLockVoteHandler", "handle(transaction:)"])
+            return
+        }
 
         // poll relayed lock votes to update inputs
         let relayedVotes = lockVoteManager.takeRelayedLockVotes(for: transaction.header.dataHash)
@@ -42,7 +49,15 @@ class TransactionLockVoteHandler: ITransactionLockVoteHandler {
         guard !lockVoteManager.processed(lvHash: lockVote.hash) else {
             return
         }
-        let inputs = instantTransactionManager.instantTransactionInputs(for: lockVote.txHash, instantTransaction: nil)
+        let inputs: [InstantTransactionInput]
+        do {
+            inputs = try instantTransactionManager.instantTransactionInputs(for: lockVote.txHash, instantTransaction: nil)
+        } catch {
+            // the vote is skipped
+            logger?.storageError(error, context: ["TransactionLockVoteHandler", "handle(lockVote:)"])
+            return
+        }
+
         guard !inputs.isEmpty else {
             lockVoteManager.add(relayed: lockVote)
             return
@@ -66,7 +81,7 @@ class TransactionLockVoteHandler: ITransactionLockVoteHandler {
                 delegate?.onUpdateInstant(transactionHash: lockVote.txHash)
             }
         } catch {
-            logger?.error(error)
+            logger?.error(SanitizedError.description(of: error))
         }
     }
 }

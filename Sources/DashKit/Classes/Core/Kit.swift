@@ -26,6 +26,7 @@ public class Kit: AbstractKit {
     public weak var delegate: DashKitDelegate?
 
     private let storage: IDashStorage
+    private let logger: Logger?
 
     private var masternodeSyncer: MasternodeListSyncer?
     private var instantSend: InstantSend?
@@ -35,8 +36,9 @@ public class Kit: AbstractKit {
         let network = networkType.network
         let logger = logger ?? Logger(minLogLevel: .verbose)
         let databaseFilePath = try DirectoryHelper.directoryURL(for: Kit.name).appendingPathComponent(Kit.databaseFileName(walletId: walletId, networkType: networkType, syncMode: syncMode)).path
-        let storage = DashGrdbStorage(databaseFilePath: databaseFilePath)
+        let storage = try DashGrdbStorage(databaseFilePath: databaseFilePath)
         self.storage = storage
+        self.logger = logger
         let apiSyncStateManager = ApiSyncStateManager(storage: storage, restoreFromApi: network.syncableFromApi && syncMode != BitcoinCore.SyncMode.full)
 
         let apiTransactionProvider: IApiTransactionProvider
@@ -67,7 +69,7 @@ public class Kit: AbstractKit {
 
         let instantSendFactory = InstantSendFactory()
         let instantTransactionState = InstantTransactionState()
-        let instantTransactionManager = InstantTransactionManager(storage: storage, instantSendFactory: instantSendFactory, instantTransactionState: instantTransactionState)
+        let instantTransactionManager = try InstantTransactionManager(storage: storage, instantSendFactory: instantSendFactory, instantTransactionState: instantTransactionState, logger: logger)
 
         dashTransactionInfoConverter = DashTransactionInfoConverter(instantTransactionManager: instantTransactionManager)
 
@@ -137,7 +139,7 @@ public class Kit: AbstractKit {
         let quorumListMerkleRootCalculator = QuorumListMerkleRootCalculator(merkleRootCreator: quorumMerkleRootCreator, quorumHasher: doubleShaHasher)
         let quorumListManager = QuorumListManager(storage: storage, hasher: doubleShaHasher, quorumListMerkleRootCalculator: quorumListMerkleRootCalculator, merkleBranch: merkleBranch)
         let masternodeListManager = MasternodeListManager(storage: storage, quorumListManager: quorumListManager, masternodeListMerkleRootCalculator: masternodeListMerkleRootCalculator, masternodeCbTxHasher: masternodeCbTxHasher, merkleBranch: merkleBranch)
-        let masternodeSyncer = MasternodeListSyncer(bitcoinCore: bitcoinCore, initialBlockDownload: bitcoinCore.initialDownload, peerTaskFactory: PeerTaskFactory(), masternodeListManager: masternodeListManager)
+        let masternodeSyncer = MasternodeListSyncer(bitcoinCore: bitcoinCore, initialBlockDownload: bitcoinCore.initialDownload, peerTaskFactory: PeerTaskFactory(), masternodeListManager: masternodeListManager, logger: logger)
 
         bitcoinCore.add(peerTaskHandler: masternodeSyncer)
 
@@ -213,12 +215,12 @@ public class Kit: AbstractKit {
         transactionInfos.compactMap { $0 as? DashTransactionInfo }
     }
 
-    public func transactions(fromUid: String? = nil, type: TransactionFilterType?, descending: Bool, limit: Int? = nil) -> [DashTransactionInfo] {
-        cast(transactionInfos: super.transactions(fromUid: fromUid, type: type, descending: descending, limit: limit))
+    public func transactions(fromUid: String? = nil, type: TransactionFilterType?, descending: Bool, limit: Int? = nil) throws -> [DashTransactionInfo] {
+        try cast(transactionInfos: super.transactions(fromUid: fromUid, type: type, descending: descending, limit: limit))
     }
 
-    override public func transaction(hash: String) -> DashTransactionInfo? {
-        super.transaction(hash: hash) as? DashTransactionInfo
+    override public func transaction(hash: String) throws -> DashTransactionInfo? {
+        try super.transaction(hash: hash) as? DashTransactionInfo
     }
 }
 
@@ -249,9 +251,18 @@ extension Kit: BitcoinCoreDelegate {
 
 extension Kit: IInstantTransactionDelegate {
     public func onUpdateInstant(transactionHash: Data) {
-        guard let transaction = storage.transactionFullInfo(byHash: transactionHash) else {
+        let transaction: FullTransactionForInfo
+        do {
+            guard let fullInfo = try storage.transactionFullInfo(byHash: transactionHash) else {
+                return
+            }
+            transaction = fullInfo
+        } catch {
+            // the instant flag is stored; the transaction list shows it on the next read
+            logger?.storageError(error, context: ["DashKit", "onUpdateInstant"])
             return
         }
+
         let transactionInfo = dashTransactionInfoConverter.transactionInfo(fromTransaction: transaction)
         bitcoinCore.delegateQueue.async { [weak self] in
             if let kit = self {

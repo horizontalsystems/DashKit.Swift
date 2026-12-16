@@ -11,11 +11,11 @@ class ConfirmedUnspentOutputProvider {
 }
 
 extension ConfirmedUnspentOutputProvider: IUnspentOutputProvider {
-    func spendableUtxo(filters: UtxoFilters) -> [UnspentOutput] {
-        let lastBlockHeight = storage.lastBlock?.height ?? 0
+    func spendableUtxo(filters: UtxoFilters) throws -> [UnspentOutput] {
+        let lastBlockHeight = try storage.lastBlock?.height ?? 0
 
         // Output must have a public key, that is, must belong to the user
-        return storage.unspentOutputs().filter { utxo in
+        return try storage.unspentOutputs().filter { utxo in
             guard isOutputConfirmed(unspentOutput: utxo, lastBlockHeight: lastBlockHeight) else {
                 return false
             }
@@ -25,7 +25,7 @@ extension ConfirmedUnspentOutputProvider: IUnspentOutputProvider {
             }
 
             if let outputsCount = filters.maxOutputsCountForInputs,
-               storage.outputsCount(transactionHash: utxo.transaction.dataHash) > outputsCount
+               try storage.outputsCount(transactionHash: utxo.transaction.dataHash) > outputsCount
             {
                 return false
             }
@@ -34,8 +34,8 @@ extension ConfirmedUnspentOutputProvider: IUnspentOutputProvider {
         }
     }
 
-    func confirmedSpendableUtxo(filters: UtxoFilters) -> [UnspentOutput] {
-        spendableUtxo(filters: filters)
+    func confirmedSpendableUtxo(filters: UtxoFilters) throws -> [UnspentOutput] {
+        try spendableUtxo(filters: filters)
     }
 
     private func isOutputConfirmed(unspentOutput: UnspentOutput, lastBlockHeight: Int) -> Bool {

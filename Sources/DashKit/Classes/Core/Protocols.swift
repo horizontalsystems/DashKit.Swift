@@ -14,7 +14,7 @@ protocol IDashHasher {
 }
 
 protocol IDashBlockValidatorHelper {
-    func previous(for block: Block, count: Int) -> Block?
+    func previous(for block: Block, count: Int) throws -> Block?
 }
 
 protocol IDashTransactionSizeCalculator {
@@ -62,41 +62,48 @@ protocol IPeerTaskFactory {
 }
 
 protocol IMasternodeListManager {
-    var baseBlockHash: Data { get }
+    func baseBlockHash() throws -> Data
     func updateList(masternodeListDiffMessage: MasternodeListDiffMessage) throws
 }
 
 protocol IQuorumListManager {
-    func updateList(masternodeListDiffMessage: MasternodeListDiffMessage) throws
+    /// Validates the quorum list of the diff. Returns the list to store, or nil when the diff carries no quorum commitment
+    /// and the stored quorums stay as they are. Stores nothing itself.
+    func updateList(masternodeListDiffMessage: MasternodeListDiffMessage) throws -> [Quorum]?
     func quorum(for requestID: Data, type: QuorumType) throws -> Quorum
 }
 
 protocol IMasternodeListSyncer {}
 
 protocol IDashStorage {
-    var masternodes: [Masternode] { get set }
-    var quorums: [Quorum] { get set }
-    var masternodeListState: MasternodeListState? { get set }
+    func masternodes() throws -> [Masternode]
+    func quorums() throws -> [Quorum]
+    func masternodeListState() throws -> MasternodeListState?
+    /// Replaces the masternode list, the quorum list (when `quorums` is not nil) and moves the list state to them in one transaction,
+    /// so the state never points past a stale masternode or quorum list.
+    func save(masternodes: [Masternode], quorums: [Quorum]?, masternodeListState: MasternodeListState) throws
 
-    func quorums(by type: QuorumType) -> [Quorum]
-    func inputs(transactionHash: Data) -> [Input]
+    func quorums(by type: QuorumType) throws -> [Quorum]
+    func inputs(transactionHash: Data) throws -> [Input]
 
-    func instantTransactionHashes() -> [Data]
-    func add(instantTransactionHash: Data)
+    func instantTransactionHashes() throws -> [Data]
+    func add(instantTransactionHash: Data) throws
 
-    func add(instantTransactionInput: InstantTransactionInput)
-    func removeInstantTransactionInputs(for txHash: Data)
-    func instantTransactionInputs(for txHash: Data) -> [InstantTransactionInput]
-    func instantTransactionInput(for inputTxHash: Data) -> InstantTransactionInput?
+    func add(instantTransactionInput: InstantTransactionInput) throws
+    /// Inserts the inputs in one transaction: all or none are stored
+    func add(instantTransactionInputs: [InstantTransactionInput]) throws
+    func removeInstantTransactionInputs(for txHash: Data) throws
+    func instantTransactionInputs(for txHash: Data) throws -> [InstantTransactionInput]
+    func instantTransactionInput(for inputTxHash: Data) throws -> InstantTransactionInput?
 
-    var lastBlock: Block? { get }
-    func block(byHash: Data) -> Block?
+    var lastBlock: Block? { get throws }
+    func block(byHash: Data) throws -> Block?
 
-    func unspentOutputs() -> [UnspentOutput]
-    func outputsCount(transactionHash: Data) -> Int
+    func unspentOutputs() throws -> [UnspentOutput]
+    func outputsCount(transactionHash: Data) throws -> Int
 
-    func transactionExists(byHash: Data) -> Bool
-    func transactionFullInfo(byHash hash: Data) -> FullTransactionForInfo?
+    func transactionExists(byHash: Data) throws -> Bool
+    func transactionFullInfo(byHash hash: Data) throws -> FullTransactionForInfo?
 }
 
 protocol IInstantSendFactory {
@@ -146,11 +153,11 @@ protocol IMerkleRootCreator {
 }
 
 protocol IInstantTransactionManager {
-    func instantTransactionInputs(for txHash: Data, instantTransaction: FullTransaction?) -> [InstantTransactionInput]
+    func instantTransactionInputs(for txHash: Data, instantTransaction: FullTransaction?) throws -> [InstantTransactionInput]
     func updateInput(for inputTxHash: Data, transactionInputs: [InstantTransactionInput]) throws
     func isTransactionInstant(txHash: Data) -> Bool
-    func isTransactionExists(txHash: Data) -> Bool
-    func makeInstant(txHash: Data)
+    func isTransactionExists(txHash: Data) throws -> Bool
+    func makeInstant(txHash: Data) throws
 }
 
 public protocol IInstantTransactionDelegate: AnyObject {
