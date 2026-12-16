@@ -25,6 +25,8 @@ class CoinbaseTransactionSerializer: ICoinbaseTransactionSerializer {
             data += creditPoolBalance
         }
 
+        data += coinbaseTransaction.unknownPayloadTail
+
         return data
     }
 }

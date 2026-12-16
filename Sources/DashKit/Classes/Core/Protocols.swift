@@ -158,8 +158,9 @@ public protocol IInstantTransactionDelegate: AnyObject {
 }
 
 protocol IInstantTransactionState {
-    var instantTransactionHashes: [Data] { get set }
+    func set(hashes: [Data])
     func append(_ hash: Data)
+    func contains(_ hash: Data) -> Bool
 }
 
 protocol IMasternodeParser {

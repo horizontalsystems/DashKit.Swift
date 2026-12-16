@@ -37,5 +37,13 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
+        .testTarget(
+            name: "DashKitTests",
+            dependencies: [
+                "DashKit",
+                .product(name: "BitcoinCore", package: "BitcoinCore.Swift"),
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
     ]
 )

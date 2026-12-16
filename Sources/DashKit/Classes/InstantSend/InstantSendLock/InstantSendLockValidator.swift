@@ -4,7 +4,7 @@ class InstantSendLockValidator: IInstantSendLockValidator {
     private let quorumListManager: IQuorumListManager
     private let hasher: IDashHasher
 
-    init(quorumListManager: QuorumListManager, hasher: IDashHasher) {
+    init(quorumListManager: IQuorumListManager, hasher: IDashHasher) {
         self.quorumListManager = quorumListManager
         self.hasher = hasher
     }
@@ -20,6 +20,10 @@ class InstantSendLockValidator: IInstantSendLockValidator {
         signId = hasher.hash(data: signId)
 
         // 03. Verify signature by BLS
+        guard BlsInput.isValid(messageDigest: signId, publicKey: quorum.quorumPublicKey, signature: isLock.sign) else {
+            throw DashKitErrors.ISLockValidation.signatureNotValid
+        }
+
         let verified = BlsKit.verify(signId, publicKey: quorum.quorumPublicKey, signature: isLock.sign)
 
         guard verified else {

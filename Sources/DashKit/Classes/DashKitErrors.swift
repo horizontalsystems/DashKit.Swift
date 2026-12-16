@@ -20,6 +20,7 @@ public enum DashKitErrors {
         case wrongCoinbaseHash
         case noMerkleBlockHeader
         case wrongMerkleRoot
+        case notCoinbaseTransaction
     }
 
     enum QuorumListValidation: Error {

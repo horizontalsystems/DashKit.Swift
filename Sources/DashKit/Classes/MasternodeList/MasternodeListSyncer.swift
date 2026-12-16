@@ -9,6 +9,7 @@ class MasternodeListSyncer: IMasternodeListSyncer {
     private let peerTaskFactory: IPeerTaskFactory
     private let masternodeListManager: IMasternodeListManager
 
+    // accessed only on `queue`
     private var workingPeer: IPeer? = nil
     private let queue: DispatchQueue
 
@@ -74,10 +75,12 @@ extension MasternodeListSyncer {
 
 extension MasternodeListSyncer {
     private func onPeerDisconnect(peer: IPeer, error _: Error?) {
-        if peer.equalTo(workingPeer) {
-            workingPeer = nil
+        queue.async {
+            if peer.equalTo(self.workingPeer) {
+                self.workingPeer = nil
 
-            assignNextSyncPeer()
+                self.assignNextSyncPeer()
+            }
         }
     }
 }
@@ -89,7 +92,9 @@ extension MasternodeListSyncer: IPeerTaskHandler {
             if let message = listDiffTask.masternodeListDiffMessage {
                 do {
                     try masternodeListManager.updateList(masternodeListDiffMessage: message)
-                    workingPeer = nil
+                    queue.async {
+                        self.workingPeer = nil
+                    }
                 } catch {
                     peer.disconnect(error: error)
                 }

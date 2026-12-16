@@ -2,7 +2,7 @@ import BitcoinCore
 import Foundation
 
 class InstantTransactionManager {
-    private var state: IInstantTransactionState
+    private let state: IInstantTransactionState
 
     enum InstantSendHandleError: Error {
         case instantTransactionNotExist
@@ -16,7 +16,7 @@ class InstantTransactionManager {
         self.instantSendFactory = instantSendFactory
         state = instantTransactionState
 
-        state.instantTransactionHashes = storage.instantTransactionHashes()
+        state.set(hashes: storage.instantTransactionHashes())
     }
 
     private func makeInputs(for txHash: Data, inputs: [Input]) -> [InstantTransactionInput] {
@@ -67,7 +67,7 @@ extension InstantTransactionManager: IInstantTransactionManager {
     }
 
     func isTransactionInstant(txHash: Data) -> Bool {
-        state.instantTransactionHashes.contains(txHash)
+        state.contains(txHash)
     }
 
     func isTransactionExists(txHash: Data) -> Bool {

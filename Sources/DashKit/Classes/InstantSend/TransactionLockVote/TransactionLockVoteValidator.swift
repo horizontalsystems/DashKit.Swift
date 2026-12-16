@@ -40,6 +40,10 @@ class TransactionLockVoteValidator: ITransactionLockVoteValidator {
 
         // 5. Check signature of masternode
         let masternode = quorumMasternodes[index].masternode
+        guard BlsInput.isValid(messageDigest: lockVote.hash, publicKey: masternode.pubKeyOperator, signature: lockVote.vchMasternodeSignature) else {
+            throw DashKitErrors.LockVoteValidation.signatureNotValid
+        }
+
         if !BlsKit.verify(lockVote.hash, publicKey: masternode.pubKeyOperator, signature: lockVote.vchMasternodeSignature) {
             throw DashKitErrors.LockVoteValidation.signatureNotValid
         }

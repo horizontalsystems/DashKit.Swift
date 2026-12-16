@@ -23,7 +23,10 @@ class InstantSend {
     }
 
     public func handle(insertedTxHash: Data) {
-        instantSendLockHandler.handle(transactionHash: insertedTxHash)
+        // `handle(isLock:)` mutates the lock handler's state on `dispatchQueue`; this call comes from the kit's delegate queue
+        dispatchQueue.async {
+            self.instantSendLockHandler.handle(transactionHash: insertedTxHash)
+        }
     }
 }
 

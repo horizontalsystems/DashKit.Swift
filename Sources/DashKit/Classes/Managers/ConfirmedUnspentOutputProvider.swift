@@ -43,6 +43,6 @@ extension ConfirmedUnspentOutputProvider: IUnspentOutputProvider {
             return false
         }
 
-        return blockHeight <= lastBlockHeight - confirmationsThreshold + 1
+        return blockHeight <= lastBlockHeight - max(0, confirmationsThreshold) + 1
     }
 }

@@ -6,6 +6,9 @@ class TestNet: INetwork {
     let bundleName = "Dash"
 
     let maxBlockSize: UInt32 = 1_000_000_000
+    // headroom for large peer messages such as `mnlistdiff` (this SPV kit never downloads full blocks); not confirmed against
+    // Dash Core's MAX_PROTOCOL_MESSAGE_LENGTH
+    let maxPayloadSize = 32 * 1024 * 1024
     let pubKeyHash: UInt8 = 0x8C
     let privateKey: UInt8 = 0x80
     let scriptHash: UInt8 = 0x13
